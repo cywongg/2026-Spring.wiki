@@ -28,4 +28,29 @@ Node.js | http.createServer() | libuv (C library) calls system calls
 </ul>
 <p>In the context of this project, you're implementing a <strong>raw TCP connection</strong> with no encryption — which is correct for learning the fundamentals. The three-way handshake you're implementing (<code>HELLO X</code> → <code>HELLO Y</code> → <code>HELLO Z</code>) is a simplified version of what TCP does at the transport layer to establish a connection (SYN → SYN-ACK → ACK).</p>
 <p>TLS adds its <strong>own</strong> handshake on top of TCP (certificate exchange, key negotiation, etc.), which is a whole additional layer of complexity that frameworks like Spring Boot handle for you when you configure HTTPS.</p></div></div></div></div><div class="Message_messageMetadataContainer__nBPq7"><span class="Message_messageMetadataText__FxY5_"></span></div>
+
+IO devices part 1
+What it means by block special file and what’s character special files? 
+What you mean by network socket is hybrid between block & character device? 
+It’s because what we send is fundamentally characters but bundled into packets? 
+Why regular file device at the end both link to block device driver? 
+
+How you categorize and map which IO devices use which file system API, e.g. is it regular file or block special file? I don’t really understand what this diagram is wanting to express here  
+
+
+
+IO devices part 2
+
+Can you explain this Q&A below? 
+If you are an engineer developing a device driver in a high-level language like C, why would you prefer memory-mapped I/O?
+Port-mapped I/O doesn’t support high-level language as it needs special assembly instructions
+
+Until now we have learned two mechanisms that user processes can use to directly interact with the devices, which is port map I/O and memory map I/O. We also learned different ways in which device drivers communicate with external devices, which is busy waiting and interrupt base. In the next segment we will learn a more efficient way to transfer large amounts of data transmission between operating system and external devices.
+The “user processes can use to directly interact with the devices” it is referring to here is about how the device driver in OS interact with device controller in external device? 
+
+So if it’s using memory mapped IO, whenever there’s a read write to the IO device, I understand that it will be considered as accessing memory for read write, and it means it needs to go through the asking for memory , so CPU needs to have a way to distinguish if it’s an IO related memory access to assign specific virtual memory address range? And if it’s writing to memory, for memory mapped IO, would it have anything like page fault, page replacement and all those things? Because these are eventually mapped to memory? And how it relates to the caching part saying caching must be disabled, but how we make it such that it wouldn’t it impact other memory access issue? 
+
+DMA
+So DMA controller is within CPU, that interacts with device controller to handle IO, through memory mapped IO and interrupt base method? 
+
 ~~~
