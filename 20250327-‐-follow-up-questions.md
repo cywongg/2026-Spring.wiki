@@ -1,4 +1,9 @@
 ~~~
+
+https://addyosmani.com/blog/comprehension-debt/
+https://www.nytimes.com/2026/03/12/magazine/ai-coding-programming-jobs-claude-chatgpt.html?unlocked_article_code=1.T1A.BEEt.ZPqDcB7bR6XM&smid=url-share
+
+
 Please find below responses to your followup.
 
 Q1: Can interrupt be raised by either I/O device OR DMA controller?
