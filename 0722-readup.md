@@ -281,4 +281,76 @@ flowchart TB
     Grafana -- "queries" --> Mimir
     Grafana -- "queries" --> Loki
 
+
+M3 steps — and yes, your class instinct is right
+
+"A new class putting the config" is exactly step 1, with one refinement: two pydantic classes (config-with-validation), living in a new engine.py:
+
+Step 0 (2 min): uv add fastapi uvicorn — pydantic arrives with FastAPI.
+
+Step 1 — engine.py (~90 min, the heart):
+
+python
+"""Composable screening engine: screens are data, this interprets them."""
+import operator
+from functools import reduce
+from typing import Literal
+from pydantic import BaseModel
+
+OPS = {">": operator.gt, ">=": operator.ge,
+       "<": operator.lt, "<=": operator.le, "==": operator.eq}
+
+class Filter(BaseModel):
+    metric: str
+    op: Literal[">", ">=", "<", "<=", "=="]
+    value: float
+
+class Screen(BaseModel):
+    name: str = "unnamed"
+    logic: Literal["ALL", "ANY"] = "ALL"
+    filters: list[Filter]
+
+def apply_screen(latest, screen: Screen):
+    masks = [OPS[f.op](latest[f.metric], f.value) for f in screen.filters]
+    combiner = operator.and_ if screen.logic == "ALL" else operator.or_
+    return latest[reduce(combiner, masks)]
+
+That's the whole engine. Read apply_screen until you can narrate it: build one mask per filter, fold them with AND or OR, index.
+
+Step 2 — derived metrics + proof of equivalence (~45 min). Your engine compares metric-vs-number, but "close > sma_50" is column-vs-column — so add ratio metrics in signals.py:
+
+python
+df["close_vs_sma_10"] = df.close / df.sma_10 - 1     # > 0 ⟺ close above SMA
+df["close_vs_sma_50"] = df.close / df.sma_50 - 1
+
+Then the correctness proof, in a scratch file — the engine must reproduce your hardcoded screen exactly:
+
+python
+s = Screen(logic="ALL", filters=[
+    Filter(metric="close_vs_sma_10", op=">", value=0),
+    Filter(metric="close_vs_sma_50", op=">", value=0),
+    Filter(metric="rs_rating", op=">=", value=70)])
+assert set(apply_screen(latest, s).ticker) == set(hardcoded_hits.ticker)
+
+That assert passing is the moment the engine is real. Don't proceed past a failing assert.
+
+Step 3 — the screen as a file (~20 min): screens/trend_template_lite.json containing that same definition as JSON; load with Screen.model_validate_json(path.read_text()). Config-not-code, proven.
+
+Step 4 — api.py (~60 min): three endpoints (POST /screen taking a Screen, GET /signals/{ticker}, GET /screens listing the folder). Run uv run uvicorn api:app --reload, open http://127.0.0.1:8000/docs, and run your screen from the browser — the Flask-user's jaw-drop moment.
+
+Step 5 — cache (~30 min): the version-keyed dict from the M3 lesson — fingerprint = newest date=* folder name, recompute only on mismatch. Hit /screen twice; second response should be instant.
+
+Then the checkpoint, with me: "add volume_zscore — what changes?" Acceptable answer: one function in signals.py (+ its registration). If your honest answer is more than that, we refactor together.
+
+Punchline: fix the write-to-tmp bug first — then 40 lines of engine make every future screen a JSON file instead of a code change.
+
+Milestone 4 — Tests + CI (4 hrs)
+
+Build: pytest with fixtures + parametrize (signal math against hand-computed values, API tests via TestClient), GitHub Actions: lint (ruff) + tests on push.
+
+Learn: testing numerical code (tolerances, golden values), CI beyond Jenkins.
+
+Explain-it checkpoint:
+
+How do you test a rolling volatility function is correct, not just running?
 ~~~
